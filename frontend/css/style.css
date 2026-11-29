@@ -529,6 +529,10 @@ button {
   grid-template-columns: repeat(5, 1fr);
   gap: 8px;
   margin: 8px 0 14px;
+  /* 50 characters: keep the waiting room short and scroll the list */
+  max-height: 330px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 .char-btn {
   display: flex;

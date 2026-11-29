@@ -27,7 +27,36 @@ const CHARACTERS = [
     { id: 'alien',     emoji: '👾', name: 'Alien' },
     { id: 'ghost',     emoji: '👻', name: 'Ghost' },
     { id: 'bear',      emoji: '🐻', name: 'Bear' },
-    { id: 'rabbit',    emoji: '🐰', name: 'Rabbit' }
+    { id: 'rabbit',    emoji: '🐰', name: 'Rabbit' },
+    // Cats and dogs
+    { id: 'tabby-cat', emoji: '🐈', name: 'Tabby Cat' },
+    { id: 'black-cat', emoji: '🐈‍⬛', name: 'Black Cat' },
+    { id: 'poodle',    emoji: '🐩', name: 'Poodle' },
+    { id: 'wolf',      emoji: '🐺', name: 'Wolf' },
+    // Plants
+    { id: 'cactus',    emoji: '🌵', name: 'Cactus' },
+    { id: 'sunflower', emoji: '🌻', name: 'Sunflower' },
+    { id: 'palm-tree', emoji: '🌴', name: 'Palm Tree' },
+    { id: 'mushroom',  emoji: '🍄', name: 'Mushroom' },
+    { id: 'rose',      emoji: '🌹', name: 'Rose' },
+    { id: 'tulip',     emoji: '🌷', name: 'Tulip' },
+    { id: 'pine-tree', emoji: '🌲', name: 'Pine Tree' },
+    { id: 'clover',    emoji: '🍀', name: 'Clover' },
+    // Humanoid characters
+    { id: 'wizard',    emoji: '🧙', name: 'Wizard' },
+    { id: 'fairy',     emoji: '🧚', name: 'Fairy' },
+    { id: 'elf',       emoji: '🧝', name: 'Elf' },
+    { id: 'genie',     emoji: '🧞', name: 'Genie' },
+    { id: 'superhero', emoji: '🦸', name: 'Superhero' },
+    { id: 'ninja',     emoji: '🥷', name: 'Ninja' },
+    { id: 'astronaut', emoji: '🧑‍🚀', name: 'Astronaut' },
+    { id: 'cowboy',    emoji: '🤠', name: 'Cowboy' },
+    { id: 'vampire',   emoji: '🧛', name: 'Vampire' },
+    // Other animals
+    { id: 'eagle',     emoji: '🦅', name: 'Eagle' },
+    { id: 'bee',       emoji: '🐝', name: 'Bee' },
+    { id: 'parrot',    emoji: '🦜', name: 'Parrot' },
+    { id: 'ladybug',   emoji: '🐞', name: 'Ladybug' }
 ];
 
 const BY_ID = new Map(CHARACTERS.map(c => [c.id, c]));
