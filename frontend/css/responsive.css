@@ -1,0 +1,106 @@
+/* Tablet and desktop layout. Load AFTER style.css.
+   Every rule needs at least 700px of width AND 600px of height, so phones
+   (portrait or landscape) keep the style.css layout untouched. */
+
+/* ---------- Tablet and up: bigger, square board ---------- */
+@media screen and (min-width: 700px) and (min-height: 600px) {
+  body .panel {
+    box-sizing: border-box;
+    width: calc(100% - 32px);
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  body .board {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(10, minmax(0, 1fr));
+    width: min(100%, calc(100vh - 120px));
+    height: auto;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 1;
+    margin-left: auto;
+    margin-right: auto;
+    container-type: inline-size;
+  }
+  body .board .tile { min-width: 0; min-height: 0; }
+
+  /* Sizes follow the board width (cqw = 1% of it). */
+  body .board .tile-number { font-size: max(9px, 1.4cqw); }
+  body .board .token { width: 3.8cqw; height: 3.8cqw; }
+  body .board .token .tok-face { font-size: 3cqw; line-height: 1; }
+  body .board .token-container.crowded .token { width: 2.7cqw; height: 2.7cqw; }
+  body .board .token-container.crowded .tok-face { font-size: 2.1cqw; }
+}
+
+/* ---------- Tablet / narrow window: admin in one column ---------- */
+@media screen and (min-width: 700px) and (max-width: 1099px) and (min-height: 600px) {
+  body .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: calc(100% - 32px);
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* ---------- Player: board left, controls right (desktop + landscape tablet) ---------- */
+@media screen and (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
+  /* Player */
+  body .panel:has(#game-screen:not(.hidden)) {
+    max-width: 1560px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  body #game-screen:not(.hidden) {
+    display: grid;
+    grid-template-columns: auto minmax(320px, 460px);
+    grid-template-rows: repeat(7, auto) 1fr;
+    justify-content: center;
+    align-items: start;
+    column-gap: 32px;
+  }
+  body #game-screen > * { grid-column: 2; min-width: 0; }
+  body #game-screen > .board {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: min(calc(100vh - 100px), calc(100vw - 460px));
+    margin: 0;
+  }
+}
+
+/* ---------- Admin desktop: board left, everything else beside it ---------- */
+@media screen and (min-width: 1100px) and (min-height: 600px) {
+  /* Admin */
+  body .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+    width: calc(100% - 48px);
+    max-width: 1872px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* Once the game starts, the live board takes the large left column. */
+  body .wrap:has(#board-card:not(.hidden)) {
+    grid-template-columns: auto minmax(340px, 560px);
+    grid-auto-rows: min-content;
+    justify-content: center;
+    row-gap: 0;
+  }
+  body .wrap:has(#board-card:not(.hidden)) > div { display: contents; }
+  body .wrap:has(#board-card:not(.hidden)) > div > .card { grid-column: 2; }
+  body .wrap:has(#board-card:not(.hidden)) > div > #board-card {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    margin: 0;
+  }
+  body #board-card > .board { width: min(calc(100vh - 160px), calc(100vw - 480px)); }
+}

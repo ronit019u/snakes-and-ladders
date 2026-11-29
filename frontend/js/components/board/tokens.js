@@ -86,15 +86,14 @@ function animateTokenAlongPath(playerId, fromTile, toTile, pathType) {
 
   const duration = 900;
   const startTime = performance.now();
-  const startOffsetX = fromRect.left - boardRect.left;
-  const startOffsetY = fromRect.top - boardRect.top;
   token.style.transition = 'none';
 
   function step(time) {
     const t = Math.min((time - startTime) / duration, 1);
     const x = (1 - t) * (1 - t) * startX + 2 * (1 - t) * t * cpX + t * t * endX;
     const y = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * cpY + t * t * endY;
-    token.style.transform = `translate(${x - startOffsetX}px, ${y - startOffsetY}px)`;
+    // The token already sits on the destination tile, so offset from there.
+    token.style.transform = `translate(${x - endX}px, ${y - endY}px)`;
     if (t < 1) {
       requestAnimationFrame(step);
     } else {

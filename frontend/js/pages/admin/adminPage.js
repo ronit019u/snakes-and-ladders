@@ -47,7 +47,7 @@ async function handleLogin() {
   const r = await AdminAPI.login(username, password);
   if (r.code !== 0) return showMsg('login-msg', r.msg, false);
 
-  showMsg('login-msg', 'Logged in as ' + r.data.adminName, true);
+  $('login-card').classList.add('hidden');
   $('setup-card').classList.remove('hidden');
   $('preset-card').classList.remove('hidden');
   $('question-card').classList.remove('hidden');

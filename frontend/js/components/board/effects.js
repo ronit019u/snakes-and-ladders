@@ -66,8 +66,8 @@ function getTileCenter(tileNum) {
   const boardRect = board.getBoundingClientRect();
   const r = tileEl.getBoundingClientRect();
   return {
-    x: r.left + r.width / 2 - boardRect.left,
-    y: r.top + r.height / 2 - boardRect.top
+    x: r.left + r.width / 2 - boardRect.left - board.clientLeft,
+    y: r.top + r.height / 2 - boardRect.top - board.clientTop
   };
 }
 
