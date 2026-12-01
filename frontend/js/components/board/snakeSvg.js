@@ -77,9 +77,9 @@ export function drawSnake(svg, from, to) {
     }));
   }
 
-  // ⬇ label under the snake's tail tile
+  // ⬇ label inside the snake's tail tile, right of centre
   const label = svgEl('text', {
-    x: to.x, y: to.y + to.h / 2 + 14, 'text-anchor': 'middle',
+    x: to.x + to.w * 0.25, y: to.y + to.h / 2 - 4, 'text-anchor': 'middle',
     'font-size': '10', fill: '#fb7185', 'font-weight': 'bold'
   });
   label.textContent = '⬇';

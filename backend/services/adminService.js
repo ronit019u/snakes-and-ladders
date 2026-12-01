@@ -40,6 +40,7 @@ function createRoom({ username, presetId }) {
             winnerId: null,
             maxPlayers: 25,
             usedQuestionIds: [],
+            pendingQuestionIds: [],
             players: [],
             presets: selectedPreset
         };

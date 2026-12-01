@@ -29,7 +29,7 @@
   body .board .tile { min-width: 0; min-height: 0; }
 
   /* Sizes follow the board width (cqw = 1% of it). */
-  body .board .tile-number { font-size: max(9px, 1.4cqw); }
+  body .board .tile-number { font-size: max(12px, 2.6cqw); }
   body .board .token { width: 3.8cqw; height: 3.8cqw; }
   body .board .token .tok-face { font-size: 3cqw; line-height: 1; }
   body .board .token-container.crowded .token { width: 2.7cqw; height: 2.7cqw; }

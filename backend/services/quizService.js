@@ -1,6 +1,7 @@
 // services/quizService.js
 const { readDB, writeDB } = require('./dbService');
 const gameLogic = require('./gameLogic');
+const { pickQuestion, isQuestionPending, consumeQuestion } = require('./questionSelector');
 
 function getRandomQuestion(sessionId, playerId) {
     try {
@@ -27,16 +28,10 @@ function getRandomQuestion(sessionId, playerId) {
             return { code: 2020, data: null, msg: 'Player already finished' };
         }
         
-        if (!session.usedQuestionIds) session.usedQuestionIds = [];
-        const usedIds = session.usedQuestionIds;
-        const availableQuestions = db.questions.filter(q => !usedIds.includes(q.questionId));
-
-        if (availableQuestions.length === 0) {
-            return { code: 2005, data: null, msg: 'No unused questions remain in this session' };
+        const selected = pickQuestion(db, session, playerId);
+        if (!selected) {
+            return { code: 2005, data: null, msg: 'No questions remain in this session' };
         }
-
-        const selected = availableQuestions[Math.floor(Math.random() * availableQuestions.length)];
-        usedIds.push(selected.questionId);
         writeDB(db);
 
         return {
@@ -80,7 +75,7 @@ function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
             return { code: 2020, data: null, msg: 'Player already finished' };
         }
 
-        if (!(session.usedQuestionIds || []).includes(questionId)) {
+        if (!isQuestionPending(session, questionId)) {
             return { code: 5000, data: null, msg: 'Question not assigned to this session' };
         }
 
@@ -91,6 +86,8 @@ function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
 
         const isCorrect = selectedOption === question.correctAnswer;
         const targetTile = gameLogic.calculateTargetTile(player.currentTile, isCorrect);
+        consumeQuestion(session, questionId);
+        writeDB(db);
 
         return {
             code: 0,

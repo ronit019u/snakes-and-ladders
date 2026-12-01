@@ -54,9 +54,10 @@ export function drawLadder(svg, from, to) {
     points: `${tipX},${tipY} ${p1x},${p1y} ${p2x},${p2y}`, fill: BROWN, opacity: '0.9'
   }));
 
-  // ⬆ label under the ladder's bottom tile
+  // ⬆ label inside the ladder's bottom tile, left of centre (tile 6 also
+  // holds a snake's ⬇, which sits to the right)
   const label = svgEl('text', {
-    x: from.x, y: from.y + from.h / 2 + 14, 'text-anchor': 'middle',
+    x: from.x - from.w * 0.25, y: from.y + from.h / 2 - 4, 'text-anchor': 'middle',
     'font-size': '10', fill: BROWN, 'font-weight': 'bold'
   });
   label.textContent = '⬆';

@@ -1,3 +1,12 @@
+Changelog – 2026-11-29
+Added services/questionSelector.js as the shared question picker for pre-roll, snake/ladder and bonus questions.
+Changed question selection to use a repeating cycle: when every question has been used once, usedQuestionIds is reset and a new cycle starts.
+Added session.pendingQuestionIds for questions that have been issued but not answered; answer validation now checks pendingQuestionIds and removes a question once it has been answered.
+Moved lastQuestionId from the session to each player; personal questions update only that player, while a bonus question updates all players, so a player never receives the same question twice in a row.
+Updated gameService, quizService and bonusService to use the shared selector; pre-roll consumes pending questions on answer, snake/ladder consumes pending on validation, and bonus consumes pending on win or expiry.
+Updated createSession and adminService.createRoom to initialise pendingQuestionIds per session; no frontend API changes.
+The selector works with appended question banks and resets the cycle without a server restart.
+
 Changelog – 2026-11-11
 GET /api/question/random/:sessionId now validates that the game is InProgress and that the requesting player exists, belongs to the session and has not finished; the playerId can come from the session cookie, the ?playerId= query string, or the request body for the cookie-less bot flow.
 Bonus round expiry now reads preset.bonusTimeout instead of a hardcoded 15 seconds; both timed and manually started bonus rounds schedule their expiry with the configured timeout.

@@ -2,6 +2,7 @@
 const { readDB, writeDB, generateId } = require('./dbService');
 const gameLogic = require('./gameLogic');
 const { buildPublicPlayerList, applyPlayerFinish, buildFinishEvents } = require('./playerHelpers');
+const { pickQuestion, consumeQuestion } = require('./questionSelector');
 
 const activeBonusRounds = {};
 
@@ -19,16 +20,10 @@ function startBonusRoundLogicOnly(sessionId, db) {
     const existing = Object.values(activeBonusRounds).find(r => r.sessionId === sessionId);
     if (existing) return { code: 2015, data: null, msg: 'A bonus round is already active for this session' };
 
-    const usedIds = session.usedQuestionIds || [];
-    const availableQuestions = _db.questions.filter(q => !usedIds.includes(q.questionId));
-
-    if (availableQuestions.length === 0) {
-        return { code: 2005, data: null, msg: 'No unused questions remain' };
+    const selected = pickQuestion(_db, session);
+    if (!selected) {
+        return { code: 2005, data: null, msg: 'No questions remain in this session' };
     }
-
-    const randomIndex = Math.floor(Math.random() * availableQuestions.length);
-    const selected = availableQuestions[randomIndex];
-    session.usedQuestionIds.push(selected.questionId);
 
     const bonusRoundId = 'br_' + generateId();
     activeBonusRounds[bonusRoundId] = {
@@ -141,6 +136,7 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
         }
 
         if (newTile === 100) applyPlayerFinish(session, player);
+        consumeQuestion(session, bonus.questionId);
         writeDB(db);
 
         events.push({
@@ -188,7 +184,16 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
 }
 
 function expireBonusRound(bonusRoundId) {
+    const bonus = activeBonusRounds[bonusRoundId];
     delete activeBonusRounds[bonusRoundId];
+    if (!bonus) return;
+
+    const db = readDB();
+    const session = db.sessions[bonus.sessionId];
+    if (!session) return;
+
+    consumeQuestion(session, bonus.questionId);
+    writeDB(db);
 }
 
 function getActiveBonusRound(sessionId) {

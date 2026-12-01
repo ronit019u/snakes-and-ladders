@@ -3,6 +3,7 @@ const { readDB, writeDB, generateId, generateRoomId } = require('./dbService');
 const gameLogic = require('./gameLogic');
 const { buildPublicPlayerList, applyPlayerFinish, buildFinishEvents } = require('./playerHelpers');
 const { CHARACTERS, getCharacter, getNextCharacterId } = require('./characters');
+const { pickQuestion, isQuestionPending, consumeQuestion } = require('./questionSelector');
 
 // 颜色池（25种，来自 SRS 9.3）
 const COLOR_PALETTE = [
@@ -19,18 +20,8 @@ function getNextColor(players) {
 }
 
 // 取一道本局未使用的题（可排除指定题目），只改内存，不写库
-function pickPrerollQuestion(db, session, excludeQuestionId) {
-    if (!session.usedQuestionIds) session.usedQuestionIds = [];
-
-    const usedIds = session.usedQuestionIds;
-    const available = db.questions.filter(q =>
-        !usedIds.includes(q.questionId) && q.questionId !== excludeQuestionId
-    );
-    if (available.length === 0) return null;
-
-    const selected = available[Math.floor(Math.random() * available.length)];
-    usedIds.push(selected.questionId);
-    return selected;
+function pickPrerollQuestion(db, session, player, excludeQuestionId) {
+    return pickQuestion(db, session, player?.playerId, excludeQuestionId);
 }
 
 // ---------- POST /api/game/create ----------
@@ -59,6 +50,7 @@ function createSession(username) {
             winnerId: null,
             maxPlayers: 25,
             usedQuestionIds: [],
+            pendingQuestionIds: [],
             players: [
                 {
                     playerId,
@@ -68,7 +60,8 @@ function createSession(username) {
                     characterId: getNextCharacterId([]),
                     turnStatus: 'active',
                     inventory: [],
-                    completedAt: null
+                    completedAt: null,
+                    lastQuestionId: null
                 }
             ]
         };
@@ -163,7 +156,8 @@ function joinSession({ sessionId, username, playerId }) {
             characterId: getNextCharacterId(session.players),
             turnStatus: 'active',
             inventory: [],
-            completedAt: null
+            completedAt: null,
+            lastQuestionId: null
         };
 
         session.players.push(newPlayer);
@@ -418,10 +412,14 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
             if (!question) {
                 return { code: 5000, data: null, msg: 'Question not found' };
             }
+            if (!isQuestionPending(session, questionId)) {
+                return { code: 5000, data: null, msg: 'Question not assigned to this session' };
+            }
 
             const isCorrect = selectedOption === question.correctAnswer;
+            consumeQuestion(session, questionId);
             if (!isCorrect) {
-                const next = pickPrerollQuestion(db, session, questionId);
+                const next = pickPrerollQuestion(db, session, player, questionId);
                 if (next) {
                     writeDB(db);
                     return {
@@ -441,7 +439,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
                 // 题库耗尽：继续往下走，直接掷骰
             }
         } else {
-            const selected = pickPrerollQuestion(db, session);
+            const selected = pickPrerollQuestion(db, session, player);
             if (selected) {
                 writeDB(db);
                 return {
@@ -465,6 +463,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
         const landingTile = gameLogic.calculateLandingTile(player.currentTile, diceValue);
 
         if (landingTile > 100) {
+            writeDB(db);
             return {
                 code: 0,
                 data: {
