@@ -17,6 +17,7 @@
     <input type="text" id="api-base" value="http://localhost:5000" style="width:190px;">
     <button id="reconnect-api-btn" class="btn-secondary" style="margin-top:0;padding:4px 8px;">Apply</button>
     <button id="mute-btn" class="btn-secondary" style="margin-top:0;padding:4px 8px;" title="Mute/unmute sound">🔊</button>
+    <img class="brand-logo" src="images/logo.png" alt="EPC logo" onerror="this.style.display='none'">
   </div>
 
   <div class="panel">
@@ -51,6 +52,8 @@
       <div class="hud">
         <span id="my-status">You: —</span>
         <span id="game-status-label">InProgress</span>
+        <button class="btn-secondary" id="rules-btn" style="margin-top:0;padding:4px 10px;">📖 Rules</button>
+        <button class="btn-secondary hidden" id="rankings-btn" style="margin-top:0;padding:4px 10px;">🏆 Rankings</button>
       </div>
 
       <div class="leaderboard" id="leaderboard"></div>
@@ -113,6 +116,27 @@
       <div id="bonus-result" style="margin-top:10px;font-weight:700;"></div>
     </div>
   </div>
+
+  <!-- ===== RULES OVERLAY ===== -->
+  <div class="overlay" id="rules-overlay">
+    <div class="modal info-modal">
+      <div id="rules-body"></div>
+      <button class="btn-primary" id="rules-start-btn">Start playing</button>
+    </div>
+  </div>
+
+  <!-- ===== RANKINGS OVERLAY ===== -->
+  <div class="overlay" id="rankings-overlay">
+    <div class="modal info-modal">
+      <h2>Final rankings</h2>
+      <div id="rankings-body"></div>
+      <button class="btn-primary" id="rankings-close-btn">Close</button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    &copy; 2026 Excellence Procurement Consultancy. All rights reserved.
+  </footer>
 
   <script type="module" src="js/pages/player/playerPage.js"></script>
 </body>

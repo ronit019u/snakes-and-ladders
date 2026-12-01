@@ -7,6 +7,9 @@ import { $, showMsg, withLoadingState } from '../../utils/dom.js';
 import { GameAPI } from '../../api/index.js';
 import { connectSocket, onSocketConnect, onSocketDisconnect, onSocketEvent, joinRoom } from '../../services/socketService.js';
 import { initAudio, toggleMute, isMuted } from '../../services/audio/index.js';
+import { initRules } from '../../components/player/rulesModal.js';
+import { initRankings, openRankings } from '../../components/shared/rankingsModal.js';
+import { playerState as _ps } from '../../state/playerState.js';
 import { playerState } from '../../state/playerState.js';
 import { openBonusRound, handleBonusExpired, handleBonusResult } from '../../components/player/bonusModal.js';
 import { handleGameOver } from '../../components/player/gameOver.js';
@@ -80,6 +83,12 @@ function init() {
   const muteBtn = $('mute-btn');
   if (muteBtn) muteBtn.onclick = () => { toggleMute(); updateMuteBtn(); };
   updateMuteBtn();
+  initRules();
+  initRankings();
+  $('rankings-btn').onclick = () => {
+    const r = _ps.lastRankings;
+    if (r) openRankings(r.players, r.startedAt, { confetti: false });
+  };
 
   playerState.refresh = pollState;
 

@@ -6,6 +6,7 @@ import { playerState } from '../../state/playerState.js';
 import { buildBoard, renderTokens } from '../board/index.js';
 import { renderInventory } from './inventory.js';
 import { renderLeaderboard } from './leaderboard.js';
+import { showRulesOnStart } from './rulesModal.js';
 
 export function enterGameScreen() {
   $('waiting-screen').classList.add('hidden');
@@ -16,6 +17,7 @@ export function enterGameScreen() {
   $('my-status').innerText = `You: ${playerState.myUsername}`;
   renderInventory();
   playerState.prevPlayers = null;
+  showRulesOnStart();
 }
 
 export function renderGame(players, oldPlayers = null) {

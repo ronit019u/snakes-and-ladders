@@ -18,6 +18,9 @@ export const playerState = {
   iAmFinished: false,
   sessionStartedAt: null,
   rollInProgress: false,
+  presets: null,        // live game preset from the server (used by the rules pop-up)
+  rulesShown: false,
+  lastRankings: null,   // { players, startedAt } for reopening the rankings pop-up
 
   // Components call this to re-poll the server. pages/player/playerPage.js
   // sets it to pollState(); keeping it here avoids circular imports.

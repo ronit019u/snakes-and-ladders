@@ -1,5 +1,5 @@
 // js/components/board/ladderSvg.js
-// Draws one ladder (brown rails + rungs + arrow head) from `from` up to `to`.
+// Draws one ladder (brown rails + rungs) from `from` up to `to`.
 // `from`/`to` are { x, y, w, h } tile positions relative to the board.
 import { svgEl } from './svgUtils.js';
 
@@ -41,27 +41,6 @@ export function drawLadder(svg, from, to) {
       stroke: BROWN, 'stroke-width': '3', opacity: '0.7'
     }));
   }
-
-  // Arrow head
-  const arrowLen = 12;
-  const tipX = to.x - 6 * Math.cos(angle);
-  const tipY = to.y - 6 * Math.sin(angle);
-  const p1x = tipX - arrowLen * Math.cos(angle - 0.5);
-  const p1y = tipY - arrowLen * Math.sin(angle - 0.5);
-  const p2x = tipX - arrowLen * Math.cos(angle + 0.5);
-  const p2y = tipY - arrowLen * Math.sin(angle + 0.5);
-  g.appendChild(svgEl('polygon', {
-    points: `${tipX},${tipY} ${p1x},${p1y} ${p2x},${p2y}`, fill: BROWN, opacity: '0.9'
-  }));
-
-  // ⬆ label inside the ladder's bottom tile, left of centre (tile 6 also
-  // holds a snake's ⬇, which sits to the right)
-  const label = svgEl('text', {
-    x: from.x - from.w * 0.25, y: from.y + from.h / 2 - 4, 'text-anchor': 'middle',
-    'font-size': '10', fill: BROWN, 'font-weight': 'bold'
-  });
-  label.textContent = '⬆';
-  g.appendChild(label);
 
   svg.appendChild(g);
 }

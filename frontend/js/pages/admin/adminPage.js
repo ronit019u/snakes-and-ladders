@@ -7,6 +7,7 @@ import { AdminAPI } from '../../api/index.js';
 import { connectSocket, onSocketConnect, onSocketDisconnect, onSocketEvent, joinRoom } from '../../services/socketService.js';
 import { adminState } from '../../state/adminState.js';
 import { handleGameOver } from '../../components/admin/gameOver.js';
+import { initRankings } from '../../components/shared/rankingsModal.js';
 import { handleSpawnBots } from '../../components/admin/botsPanel.js';
 import { handleUploadQuestions } from '../../components/admin/questionUpload.js';
 import { handleSavePreset, handleLoadPreset, refreshPresetDropdown } from '../../components/admin/presetPanel.js';
@@ -58,6 +59,7 @@ async function handleLogin() {
 function init() {
   const wrap = (id, label, fn) => { $(id).onclick = withLoadingState($(id), label, fn, 'setup-msg'); };
   $('reconnect-api-btn').onclick = () => { setApiBase($('api-base').value); setupSocket(); };
+  initRankings();
   wrap('login-btn', 'Logging in…', handleLogin);
   wrap('create-room-btn', 'Creating…', handleCreateRoom);
   wrap('start-btn', 'Starting…', handleStart);

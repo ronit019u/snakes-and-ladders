@@ -1,7 +1,7 @@
 // js/components/player/gameOver.js
 // game_over fires when the required number of players have finished; show a podium.
-import { $, showMsg } from '../../utils/dom.js';
-import { buildPodiumHtml } from '../../utils/time.js';
+import { $ } from '../../utils/dom.js';
+import { openRankings } from '../shared/rankingsModal.js';
 import { playSfx } from '../../services/audio/index.js';
 import { playerState } from '../../state/playerState.js';
 import { cancelPrerollQuiz } from './prerollQuiz.js';
@@ -28,11 +28,10 @@ export function handleGameOver(data) {
     playerState.prevPlayers = players.map(p => ({ ...p }));
   }
 
-  const podium = buildPodiumHtml(
-    players,
-    data.startedAt || playerState.sessionStartedAt,
-    data.winnerId
-  );
-  showMsg('game-msg', `🏆 Game over! ${podium}`, true);
+  // Rankings pop-up (with confetti). The Rankings button reopens it later.
+  const startedAt = data.startedAt || playerState.sessionStartedAt;
+  playerState.lastRankings = { players, startedAt };
+  openRankings(players, startedAt);
+  $('rankings-btn').classList.remove('hidden');
   $('game-status-label').innerText = 'Completed';
 }

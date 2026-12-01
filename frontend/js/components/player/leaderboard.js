@@ -48,7 +48,11 @@ export function renderWaitingPlayers(players, characters) {
 }
 
 export function renderLeaderboard(players) {
-  const { leaderboardCount, playerId, sessionStartedAt } = playerState;
+  const { playerId, sessionStartedAt } = playerState;
+  // On phones show only the top 3 so the dice and footer stay on screen.
+  const leaderboardCount = window.matchMedia('(max-width: 480px)').matches
+    ? Math.min(3, playerState.leaderboardCount)
+    : playerState.leaderboardCount;
 
   // Finishers first (by finish time), then everyone else by tile.
   const sorted = [...players].sort((a, b) => {

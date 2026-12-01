@@ -14,6 +14,7 @@
     <span class="dot" id="socket-dot"></span> Socket: <span id="socket-status">connecting…</span>
     &nbsp;|&nbsp; API: <input type="text" id="api-base" value="http://localhost:5000" style="width:190px;">
     <button id="reconnect-api-btn" class="btn-secondary" style="margin-top:0;padding:4px 8px;">Apply</button>
+    <img class="brand-logo" src="images/logo.png" alt="EPC logo" onerror="this.style.display='none'">
   </div>
 
   <div class="wrap">
@@ -133,6 +134,19 @@
       </div>
     </div>
   </div>
+
+  <!-- ===== RANKINGS OVERLAY ===== -->
+  <div class="overlay" id="rankings-overlay">
+    <div class="modal info-modal">
+      <h2>Final rankings</h2>
+      <div id="rankings-body"></div>
+      <button class="btn-primary" id="rankings-close-btn">Close</button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    &copy; 2026 Excellence Procurement Consultancy. All rights reserved.
+  </footer>
 
   <script type="module" src="js/pages/admin/adminPage.js"></script>
 </body>

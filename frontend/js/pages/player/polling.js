@@ -33,6 +33,7 @@ export async function pollState() {
   const { gameStatus, activePlayers, winnerId, leaderboardDisplayCount, presets, startedAt, characters } = r.data;
 
   if (startedAt) playerState.sessionStartedAt = startedAt;
+  if (presets) playerState.presets = presets;
   playerState.leaderboardCount = leaderboardDisplayCount || presets?.leaderboardDisplayCount || 5;
   playerState.bonusTimeoutSecs = presets?.bonusTimeout || DEFAULT_BONUS_TIMEOUT_SECS;
 
