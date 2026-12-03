@@ -44,11 +44,11 @@ function adminLogin(req, res) {
 }
 
 // ---------- POST /api/admin/create ----------
-function adminCreateRoom(req, res) {
+async function adminCreateRoom(req, res) {
     if (!requireAdmin(req, res)) return;
 
     const { username, presetId } = req.body || {};
-    const result = adminService.createRoom({ username, presetId });
+    const result = await adminService.createRoom({ username, presetId });
 
     if (result.code === 0 && result.session) {
         req.session.playerId = result.session.playerId;
@@ -59,14 +59,14 @@ function adminCreateRoom(req, res) {
 }
 
 // ---------- POST /api/admin/questions/upload ----------
-function uploadQuestions(req, res) {
+async function uploadQuestions(req, res) {
     if (!requireAdmin(req, res)) return;
 
     if (!req.files || !req.files.file) {
         return res.json({ code: 1001, data: null, msg: 'No file uploaded' });
     }
 
-    const result = adminService.uploadQuestions({
+    const result = await adminService.uploadQuestions({
         file: req.files.file,
         mode: (req.body || {}).mode
     });
@@ -75,17 +75,17 @@ function uploadQuestions(req, res) {
 }
 
 // ---------- POST /api/admin/presets ----------
-function managePresets(req, res) {
+async function managePresets(req, res) {
     if (!requireAdmin(req, res)) return;
 
     const { presetId, presets, sessionId } = req.body || {};
-    return res.json(adminService.managePresets({ presetId, presets, sessionId }));
+    return res.json(await adminService.managePresets({ presetId, presets, sessionId }));
 }
 
 // ---------- GET /api/admin/presets ----------
-function listPresets(req, res) {
+async function listPresets(req, res) {
     if (!requireAdmin(req, res)) return;
-    return res.json(adminService.listPresets());
+    return res.json(await adminService.listPresets());
 }
 
 module.exports = {

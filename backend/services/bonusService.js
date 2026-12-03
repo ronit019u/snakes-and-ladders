@@ -1,18 +1,18 @@
 // services/bonusService.js
-const { readDB, writeDB, generateId } = require('./dbService');
+const { readDB, writeDB, exclusive, generateId } = require('./dbService');
 const gameLogic = require('./gameLogic');
 const { buildPublicPlayerList, applyPlayerFinish, buildFinishEvents } = require('./playerHelpers');
 const { pickQuestion, consumeQuestion } = require('./questionSelector');
 
 const activeBonusRounds = {};
 
-function startBonusRoundLogicOnly(sessionId, db) {
+async function startBonusRoundLogic(sessionId) {
     if (!sessionId) {
         return { code: 1001, data: null, msg: 'Missing required field: sessionId' };
     }
 
-    const _db = db || readDB();
-    const session = _db.sessions[sessionId];
+    const db = await readDB();
+    const session = db.sessions[sessionId];
 
     if (!session) return { code: 2003, data: null, msg: 'Session not found' };
     if (session.gameStatus !== 'InProgress') return { code: 2008, data: null, msg: 'Game is not in progress' };
@@ -20,12 +20,13 @@ function startBonusRoundLogicOnly(sessionId, db) {
     const existing = Object.values(activeBonusRounds).find(r => r.sessionId === sessionId);
     if (existing) return { code: 2015, data: null, msg: 'A bonus round is already active for this session' };
 
-    const selected = pickQuestion(_db, session);
+    const selected = pickQuestion(db, session);
     if (!selected) {
         return { code: 2005, data: null, msg: 'No questions remain in this session' };
     }
 
     const bonusRoundId = 'br_' + generateId();
+    await writeDB(db);
     activeBonusRounds[bonusRoundId] = {
         sessionId,
         questionId: selected.questionId,
@@ -42,28 +43,12 @@ function startBonusRoundLogicOnly(sessionId, db) {
             options: selected.options,
             bonusTimeout: preset.bonusTimeout
         },
-        msg: 'Bonus round started',
-        _db,
-        _session: session
+        msg: 'Bonus round started'
     };
 }
 
-function startBonusRoundLogic(sessionId) {
-    const result = startBonusRoundLogicOnly(sessionId);
-    if (result.code !== 0) return { code: result.code, data: null, msg: result.msg };
-
-    try {
-        writeDB(result._db);
-    } catch (err) {
-        console.error('[startBonusRoundLogic] write failed', err);
-        return { code: 5000, data: null, msg: 'Failed to write state' };
-    }
-
-    return { code: 0, data: result.data, msg: result.msg };
-}
-
 // 返回 { code, data, msg, events }
-function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOption) {
+async function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOption) {
     try {
         if (!bonusRoundId || !selectedOption) {
             return { code: 1001, data: null, msg: 'Missing required field' };
@@ -82,7 +67,7 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
             return { code: 0, data: { correct: true, winner: false }, msg: 'Already answered' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) return { code: 2003, data: null, msg: 'Session not found' };
 
@@ -99,7 +84,7 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
         if (!isCorrect) {
             const penalty = session.presets?.bonus?.penaltySteps || 2;
             player.currentTile = Math.max(1, player.currentTile - penalty);
-            writeDB(db);
+            await writeDB(db);
             events.push({
                 event: 'move_update',
                 data: {
@@ -115,9 +100,6 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
                 events
             };
         }
-
-        bonus.winnerId = playerId;
-        delete activeBonusRounds[bonusRoundId];
 
         const reward = gameLogic.getBonusReward(session.presets);
         let newTile = player.currentTile;
@@ -137,7 +119,8 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
 
         if (newTile === 100) applyPlayerFinish(session, player);
         consumeQuestion(session, bonus.questionId);
-        writeDB(db);
+        await writeDB(db);
+        delete activeBonusRounds[bonusRoundId];
 
         events.push({
             event: 'bonus_result',
@@ -183,17 +166,19 @@ function submitBonusAnswerLogic(sessionId, playerId, bonusRoundId, selectedOptio
     }
 }
 
-function expireBonusRound(bonusRoundId) {
+async function expireBonusRound(bonusRoundId) {
     const bonus = activeBonusRounds[bonusRoundId];
-    delete activeBonusRounds[bonusRoundId];
-    if (!bonus) return;
+    if (!bonus) return false;
 
-    const db = readDB();
+    const db = await readDB();
     const session = db.sessions[bonus.sessionId];
-    if (!session) return;
+    if (session) {
+        consumeQuestion(session, bonus.questionId);
+        await writeDB(db);
+    }
 
-    consumeQuestion(session, bonus.questionId);
-    writeDB(db);
+    delete activeBonusRounds[bonusRoundId];
+    return Boolean(session);
 }
 
 function getActiveBonusRound(sessionId) {
@@ -201,10 +186,8 @@ function getActiveBonusRound(sessionId) {
 }
 
 module.exports = {
-    startBonusRoundLogic,
-    startBonusRoundLogicOnly,
-    submitBonusAnswerLogic,
-    expireBonusRound,
-    getActiveBonusRound,
-    activeBonusRounds
+    startBonusRoundLogic: exclusive(startBonusRoundLogic),
+    submitBonusAnswerLogic: exclusive(submitBonusAnswerLogic),
+    expireBonusRound: exclusive(expireBonusRound),
+    getActiveBonusRound
 };

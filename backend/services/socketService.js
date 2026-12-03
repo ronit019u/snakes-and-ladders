@@ -108,12 +108,14 @@ function scheduleDisconnect(sessionId, playerId) {
 
     pendingDisconnects[key] = setTimeout(() => {
         delete pendingDisconnects[key];
-        markPlayerInactive(sessionId, playerId);
+        markPlayerInactive(sessionId, playerId).catch(err =>
+            console.error('[SocketService] disconnect update failed:', err)
+        );
     }, HEARTBEAT_GRACE_MS);
 }
 
-function markPlayerInactive(sessionId, playerId) {
-    const result = gameService.markPlayerInactive(sessionId, playerId);
+async function markPlayerInactive(sessionId, playerId) {
+    const result = await gameService.markPlayerInactive(sessionId, playerId);
     if (!result || result.code !== 0) {
         console.warn('[SocketService] mark inactive skipped:', result?.msg);
         return;
@@ -126,10 +128,10 @@ function markPlayerInactive(sessionId, playerId) {
 // -----------------------------------------------------------------------
 
 // Called by gameController.start() once a game actually begins.
-function startSessionTimers(sessionId) {
+async function startSessionTimers(sessionId) {
     stopSessionTimers(sessionId);
 
-    const config = gameService.getSessionTimerConfig(sessionId);
+    const config = await gameService.getSessionTimerConfig(sessionId);
     if (!config) return;
 
     const earthquakeTimer = setInterval(
@@ -156,9 +158,9 @@ function stopSessionTimers(sessionId) {
     delete sessionTimers[sessionId];
 }
 
-function triggerEarthquake(sessionId) {
+async function triggerEarthquake(sessionId) {
     try {
-        const result = gameService.triggerEarthquake(sessionId);
+        const result = await gameService.triggerEarthquake(sessionId);
         if (!result || result.code !== 0) {
             if (result && result.code === 2008) stopSessionTimers(sessionId);
             return;
@@ -169,9 +171,9 @@ function triggerEarthquake(sessionId) {
     }
 }
 
-function triggerTimedBonusRound(sessionId) {
+async function triggerTimedBonusRound(sessionId) {
     try {
-        const result = bonusService.startBonusRoundLogic(sessionId);
+        const result = await bonusService.startBonusRoundLogic(sessionId);
         if (!result || result.code !== 0) {
             if (result && (result.code === 2003 || result.code === 2008)) {
                 stopSessionTimers(sessionId);
@@ -196,13 +198,15 @@ function scheduleBonusExpiry(sessionId, bonusRoundId, timeoutSeconds) {
         ? Number(timeoutSeconds) * 1000
         : BONUS_ANSWER_WINDOW_MS;
 
-    bonusExpiryTimers[bonusRoundId] = setTimeout(() => {
+    bonusExpiryTimers[bonusRoundId] = setTimeout(async () => {
         delete bonusExpiryTimers[bonusRoundId];
 
-        const round = bonusService.getActiveBonusRound(sessionId);
-        if (round && !round.winnerId) {
-            bonusService.expireBonusRound(bonusRoundId);
-            broadcastGameEvent(sessionId, 'bonus_round_expired', { bonusRoundId });
+        try {
+            if (await bonusService.expireBonusRound(bonusRoundId)) {
+                broadcastGameEvent(sessionId, 'bonus_round_expired', { bonusRoundId });
+            }
+        } catch (err) {
+            console.error('[SocketService] bonus expiry failed:', err);
         }
     }, delayMs);
 }

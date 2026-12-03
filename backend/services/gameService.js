@@ -1,5 +1,5 @@
 // services/gameService.js
-const { readDB, writeDB, generateId, generateRoomId } = require('./dbService');
+const { readDB, writeDB, exclusive, generateId, generateRoomId } = require('./dbService');
 const gameLogic = require('./gameLogic');
 const { buildPublicPlayerList, applyPlayerFinish, buildFinishEvents } = require('./playerHelpers');
 const { CHARACTERS, getCharacter, getNextCharacterId } = require('./characters');
@@ -25,7 +25,7 @@ function pickPrerollQuestion(db, session, player, excludeQuestionId) {
 }
 
 // ---------- POST /api/game/create ----------
-function createSession(username) {
+async function createSession(username) {
     try {
         if (username?.trim() === '') {
             return { code: 1001, data: null, msg: 'Username cannot be empty' };
@@ -34,7 +34,7 @@ function createSession(username) {
         const finalUsername = username?.trim() || `Player_${generateId().slice(0, 4)}`;
         const playerId = 'p' + generateId();
 
-        const db = readDB();
+        const db = await readDB();
         const sessionId = generateRoomId(db);
         if (db.sessions[sessionId]) {
             return { code: 5000, data: null, msg: 'Session ID collision, please try again' };
@@ -66,7 +66,7 @@ function createSession(username) {
             ]
         };
 
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -87,11 +87,11 @@ function createSession(username) {
 }
 
 // ---------- POST /api/game/join / reconnect ----------
-function joinSession({ sessionId, username, playerId }) {
+async function joinSession({ sessionId, username, playerId }) {
     try {
         // 重连
         if (playerId) {
-            const db = readDB();
+            const db = await readDB();
             const session = db.sessions[sessionId];
             if (!session) {
                 return { code: 2003, data: null, msg: 'Session not found' };
@@ -103,7 +103,7 @@ function joinSession({ sessionId, username, playerId }) {
             }
 
             player.turnStatus = 'active';
-            writeDB(db);
+            await writeDB(db);
 
             return {
                 code: 0,
@@ -131,7 +131,7 @@ function joinSession({ sessionId, username, playerId }) {
         }
         const finalUsername = username.trim();
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
 
         if (!session) {
@@ -161,7 +161,7 @@ function joinSession({ sessionId, username, playerId }) {
         };
 
         session.players.push(newPlayer);
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -186,15 +186,15 @@ function joinSession({ sessionId, username, playerId }) {
 }
 
 // ---------- GET /api/game/state/:sessionId ----------
-function getSessionState(sessionId) {
+async function getSessionState(sessionId) {
     try {
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
-        const preset = gameLogic.getPreset(session.presets);
 
         if (!session) {
             return { code: 2003, data: null, msg: 'Session not found' };
         }
+        const preset = gameLogic.getPreset(session.presets);
 
         return {
             code: 0,
@@ -228,13 +228,13 @@ function getSessionState(sessionId) {
 }
 
 // ---------- POST /api/game/character ----------
-function selectCharacter({ sessionId, playerId, characterId }) {
+async function selectCharacter({ sessionId, playerId, characterId }) {
     try {
         if (!playerId || !sessionId) {
             return { code: 2004, data: null, msg: 'Player not in a session' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) {
             return { code: 2003, data: null, msg: 'Session not found' };
@@ -257,7 +257,7 @@ function selectCharacter({ sessionId, playerId, characterId }) {
         }
 
         player.characterId = characterId;
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -277,13 +277,13 @@ function selectCharacter({ sessionId, playerId, characterId }) {
 }
 
 // ---------- POST /api/game/start ----------
-function start({ sessionId, playerId }) {
+async function start({ sessionId, playerId }) {
     try {
         if (!playerId || !sessionId) {
             return { code: 2004, data: null, msg: 'Player not in a session' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) {
             return { code: 2003, data: null, msg: 'Session not found' };
@@ -302,7 +302,7 @@ function start({ sessionId, playerId }) {
 
         session.gameStatus = 'InProgress';
         session.startedAt = new Date().toISOString();
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -326,7 +326,7 @@ function start({ sessionId, playerId }) {
 }
 
 // ---------- POST /api/game/move ----------
-function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
+async function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
     try {
         const events = [];
 
@@ -334,7 +334,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
             return { code: 2004, data: null, msg: 'Player not in a session' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) {
             return { code: 2003, data: null, msg: 'Session not found' };
@@ -361,7 +361,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
 
             if (targetTile === 100) {
                 const result = applyPlayerFinish(session, player);
-                writeDB(db);
+                await writeDB(db);
                 if (result.gameStatus === 'Completed') {
                     events.push(...buildFinishEvents(session, playerId));
                 } else {
@@ -385,7 +385,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
                 };
             }
 
-            writeDB(db);
+            await writeDB(db);
             events.push({
                 event: 'move_update',
                 data: { playerId, currentTile: targetTile, activePlayers: buildPublicPlayerList(session) }
@@ -421,7 +421,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
             if (!isCorrect) {
                 const next = pickPrerollQuestion(db, session, player, questionId);
                 if (next) {
-                    writeDB(db);
+                    await writeDB(db);
                     return {
                         code: 0,
                         data: {
@@ -441,7 +441,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
         } else {
             const selected = pickPrerollQuestion(db, session, player);
             if (selected) {
-                writeDB(db);
+                await writeDB(db);
                 return {
                     code: 0,
                     data: {
@@ -463,7 +463,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
         const landingTile = gameLogic.calculateLandingTile(player.currentTile, diceValue);
 
         if (landingTile > 100) {
-            writeDB(db);
+            await writeDB(db);
             return {
                 code: 0,
                 data: {
@@ -487,7 +487,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
 
         if (landingTile === 100) {
             const result = applyPlayerFinish(session, player);
-            writeDB(db);
+            await writeDB(db);
             if (result.gameStatus === 'Completed') {
                 events.push(...buildFinishEvents(session, playerId));
             } else {
@@ -513,7 +513,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
         }
 
         if (tileType === 'ladder' || tileType === 'snake') {
-            writeDB(db);
+            await writeDB(db);
             events.push({
                 event: 'move_update',
                 data: { playerId, currentTile: landingTile, activePlayers: buildPublicPlayerList(session) }
@@ -547,7 +547,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
             }
         }
 
-        writeDB(db);
+        await writeDB(db);
         events.push({
             event: 'move_update',
             data: { playerId, currentTile: landingTile, activePlayers: buildPublicPlayerList(session) }
@@ -574,7 +574,7 @@ function move({ sessionId, playerId, targetTile, questionId, selectedOption }) {
 }
 
 // ---------- POST /api/game/item/use ----------
-function useItem({ sessionId, playerId, itemType, targetPlayerId }) {
+async function useItem({ sessionId, playerId, itemType, targetPlayerId }) {
     try {
         const events = [];
 
@@ -585,7 +585,7 @@ function useItem({ sessionId, playerId, itemType, targetPlayerId }) {
             return { code: 1003, data: null, msg: 'Invalid item type, must be rocket, bomb, or arrow' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) {
             return { code: 2003, data: null, msg: 'Session not found' };
@@ -645,7 +645,7 @@ function useItem({ sessionId, playerId, itemType, targetPlayerId }) {
 
         if (itemType === 'rocket' && sourceNewTile === 100) {
             const result = applyPlayerFinish(session, player);
-            writeDB(db);
+            await writeDB(db);
             if (result.gameStatus === 'Completed') {
                 events.push(...buildFinishEvents(session, playerId));
             } else {
@@ -670,7 +670,7 @@ function useItem({ sessionId, playerId, itemType, targetPlayerId }) {
             };
         }
 
-        writeDB(db);
+        await writeDB(db);
         events.push({
             event: 'item_used',
             data: {
@@ -708,9 +708,9 @@ function useItem({ sessionId, playerId, itemType, targetPlayerId }) {
 }
 
 // ---------- 断线 / 地震 / 定时器配置 ----------
-function markPlayerInactive(sessionId, playerId) {
+async function markPlayerInactive(sessionId, playerId) {
     try {
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) return { code: 2003, data: null, msg: 'Session not found' };
 
@@ -728,7 +728,7 @@ function markPlayerInactive(sessionId, playerId) {
         }
 
         player.turnStatus = 'inactive';
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -747,9 +747,9 @@ function markPlayerInactive(sessionId, playerId) {
     }
 }
 
-function triggerEarthquake(sessionId) {
+async function triggerEarthquake(sessionId) {
     try {
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session || session.gameStatus !== 'InProgress') {
             return { code: 2008, data: null, msg: 'Game is not in progress' };
@@ -763,7 +763,7 @@ function triggerEarthquake(sessionId) {
                 p.currentTile = Math.max(1, p.currentTile - magnitude);
             }
         });
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -782,9 +782,9 @@ function triggerEarthquake(sessionId) {
     }
 }
 
-function getSessionTimerConfig(sessionId) {
+async function getSessionTimerConfig(sessionId) {
     try {
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) return null;
 
@@ -800,14 +800,14 @@ function getSessionTimerConfig(sessionId) {
 }
 
 module.exports = {
-    createSession,
-    joinSession,
+    createSession: exclusive(createSession),
+    joinSession: exclusive(joinSession),
     getSessionState,
-    selectCharacter,
-    start,
-    move,
-    useItem,
-    markPlayerInactive,
-    triggerEarthquake,
+    selectCharacter: exclusive(selectCharacter),
+    start: exclusive(start),
+    move: exclusive(move),
+    useItem: exclusive(useItem),
+    markPlayerInactive: exclusive(markPlayerInactive),
+    triggerEarthquake: exclusive(triggerEarthquake),
     getSessionTimerConfig
 };

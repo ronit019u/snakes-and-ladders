@@ -26,16 +26,16 @@ function saveSessionAndRespond(req, res, result) {
 }
 
 // ---------- POST /api/game/create ----------
-function create(req, res) {
-    const result = gameService.createSession((req.body || {}).username);
+async function create(req, res) {
+    const result = await gameService.createSession((req.body || {}).username);
     if (result.code !== 0) return res.json(result);
     return saveSessionAndRespond(req, res, result);
 }
 
 // ---------- POST /api/game/join ----------
-function join(req, res) {
+async function join(req, res) {
     const body = req.body || {};
-    const result = gameService.joinSession({
+    const result = await gameService.joinSession({
         sessionId: body.sessionId,
         username: body.username,
         playerId: body.playerId
@@ -48,13 +48,13 @@ function join(req, res) {
 }
 
 // ---------- GET /api/game/state/:sessionId ----------
-function getState(req, res) {
-    return res.json(gameService.getSessionState(req.params.sessionId));
+async function getState(req, res) {
+    return res.json(await gameService.getSessionState(req.params.sessionId));
 }
 
 // ---------- POST /api/game/character ----------
-function selectCharacter(req, res) {
-    const result = gameService.selectCharacter({
+async function selectCharacter(req, res) {
+    const result = await gameService.selectCharacter({
         sessionId: req.session.sessionId,
         playerId: req.session.playerId,
         characterId: (req.body || {}).characterId
@@ -67,26 +67,26 @@ function selectCharacter(req, res) {
 }
 
 // ---------- POST /api/game/start ----------
-function start(req, res) {
-    const result = gameService.start({
+async function start(req, res) {
+    const result = await gameService.start({
         sessionId: req.session.sessionId,
         playerId: req.session.playerId
     });
 
     if (result.code === 0) {
         broadcastEvents(result.data.sessionId, result.events);
-        socketService.startSessionTimers(result.data.sessionId);
+        await socketService.startSessionTimers(result.data.sessionId);
     }
     return res.json(result);
 }
 
 // ---------- POST /api/game/move ----------
-function move(req, res) {
+async function move(req, res) {
     const body = req.body || {};
     const sessionId = req.session.sessionId || body.sessionId;
     const playerId = req.session.playerId || body.playerId;
 
-    const result = gameService.move({
+    const result = await gameService.move({
         sessionId,
         playerId,
         targetTile: body.targetTile,
@@ -101,12 +101,12 @@ function move(req, res) {
 }
 
 // ---------- POST /api/game/item/use ----------
-function useItem(req, res) {
+async function useItem(req, res) {
     const body = req.body || {};
     const sessionId = req.session.sessionId || body.sessionId;
     const playerId = req.session.playerId || body.playerId;
 
-    const result = gameService.useItem({
+    const result = await gameService.useItem({
         sessionId,
         playerId,
         itemType: body.itemType,
@@ -120,14 +120,14 @@ function useItem(req, res) {
 }
 
 // ---------- POST /api/game/player/disconnect ----------
-function disconnect(req, res) {
+async function disconnect(req, res) {
     const { sessionId, playerId } = req.body || {};
 
     if (!sessionId || !playerId) {
         return res.json({ code: 1001, data: null, msg: 'Missing required field: sessionId or playerId' });
     }
 
-    const result = gameService.markPlayerInactive(sessionId, playerId);
+    const result = await gameService.markPlayerInactive(sessionId, playerId);
     if (result.code === 0) {
         broadcastEvents(sessionId, result.events);
     }

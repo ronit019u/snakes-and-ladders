@@ -1,17 +1,17 @@
 // services/adminService.js
-const { readDB, writeDB, generateId, generateRoomId } = require('./dbService');
+const { readDB, writeDB, exclusive, generateId, generateRoomId } = require('./dbService');
 const { DEFAULT_PRESET, getPreset } = require('./gameLogic');
 const XLSX = require('xlsx');
 const iconv = require('iconv-lite');
 
 // ---------- POST /api/admin/create ----------
-function createRoom({ username, presetId }) {
+async function createRoom({ username, presetId }) {
     try {
         if (!username || username.trim() === '') {
             return { code: 1001, data: null, msg: 'Username is required' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const presetsLibrary = db.presetsLibrary || {};
 
         let selectedPreset = DEFAULT_PRESET;
@@ -45,7 +45,7 @@ function createRoom({ username, presetId }) {
             presets: selectedPreset
         };
 
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -116,7 +116,7 @@ function parseDelimitedLine(line, delimiter) {
 }
 
 // ---------- POST /api/admin/questions/upload ----------
-function uploadQuestions({ file, mode }) {
+async function uploadQuestions({ file, mode }) {
     try {
         if (!file) {
             return { code: 1001, data: null, msg: 'No file uploaded' };
@@ -132,7 +132,7 @@ function uploadQuestions({ file, mode }) {
             return { code: 2014, data: null, msg: 'File exceeds maximum allowed size (5MB)' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const newQuestions = [];
 
         // ---------- CSV ----------
@@ -228,7 +228,7 @@ function uploadQuestions({ file, mode }) {
             });
 
             db.questions.push(...newQuestions);
-            writeDB(db);
+            await writeDB(db);
 
             return {
                 code: 0,
@@ -247,7 +247,7 @@ function uploadQuestions({ file, mode }) {
         });
 
         db.questions = newQuestions;
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -266,13 +266,13 @@ function uploadQuestions({ file, mode }) {
 }
 
 // ---------- POST /api/admin/presets ----------
-function managePresets({ presetId, presets, sessionId }) {
+async function managePresets({ presetId, presets, sessionId }) {
     try {
         if (!presetId) {
             return { code: 1001, data: null, msg: 'Missing required field: presetId' };
         }
 
-        const db = readDB();
+        const db = await readDB();
 
         // 保存
         if (presets) {
@@ -295,7 +295,7 @@ function managePresets({ presetId, presets, sessionId }) {
                 }
 
                 session.presets = validatedPreset;
-                writeDB(db);
+                await writeDB(db);
 
                 return {
                     code: 0,
@@ -304,7 +304,7 @@ function managePresets({ presetId, presets, sessionId }) {
                 };
             }
 
-            writeDB(db);
+            await writeDB(db);
 
             return {
                 code: 0,
@@ -333,9 +333,9 @@ function managePresets({ presetId, presets, sessionId }) {
 }
 
 // ---------- GET /api/admin/presets ----------
-function listPresets() {
+async function listPresets() {
     try {
-        const db = readDB();
+        const db = await readDB();
         const presetsLibrary = db.presetsLibrary || {};
 
         const presetList = Object.keys(presetsLibrary).map(key => ({
@@ -355,8 +355,8 @@ function listPresets() {
 }
 
 module.exports = {
-    createRoom,
-    uploadQuestions,
-    managePresets,
+    createRoom: exclusive(createRoom),
+    uploadQuestions: exclusive(uploadQuestions),
+    managePresets: exclusive(managePresets),
     listPresets
 };

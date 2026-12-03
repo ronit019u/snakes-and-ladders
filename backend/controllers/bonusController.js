@@ -2,10 +2,10 @@
 const bonusService = require('../services/bonusService');
 const socketService = require('../services/socketService');
 
-function startBonusRound(req, res) {
+async function startBonusRound(req, res) {
     try {
         const { sessionId } = req.body;
-        const result = bonusService.startBonusRoundLogic(sessionId);
+        const result = await bonusService.startBonusRoundLogic(sessionId);
 
         if (result.code === 0) {
             socketService.broadcastGameEvent(sessionId, 'bonus_round_started', result.data);
@@ -22,13 +22,13 @@ function startBonusRound(req, res) {
     }
 }
 
-function submitBonusAnswer(req, res) {
+async function submitBonusAnswer(req, res) {
     try {
         const { bonusRoundId, selectedOption } = req.body;
         const playerId = req.session.playerId || req.body.playerId;
         const sessionId = req.session.sessionId || req.body.sessionId;
 
-        const result = bonusService.submitBonusAnswerLogic(
+        const result = await bonusService.submitBonusAnswerLogic(
             sessionId, playerId, bonusRoundId, selectedOption
         );
 

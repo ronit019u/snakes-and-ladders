@@ -12,6 +12,7 @@ const questionRoutes = require('./routes/questionRoutes');
 const bonusRoutes = require('./routes/bonusRoutes');
 const socketService = require('./services/socketService');
 const adminRoutes = require('./routes/adminRoutes');
+const { initializeDatabase, closeDatabase } = require('./services/dbService');
 
 const app = express();
 const server = http.createServer(app);
@@ -75,10 +76,18 @@ socketService.initSocket(io);
 
 // ---------- 启动 ----------
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+async function startServer() {
+  const storage = await initializeDatabase();
+  server.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${server.address().port} (storage: ${storage})`);
+  });
+}
 
+startServer().catch(async err => {
+  console.error('[Startup] Database initialization failed:', err.message);
+  await closeDatabase().catch(() => {});
+  process.exitCode = 1;
+});
 
 process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err);

@@ -1,11 +1,11 @@
 // services/quizService.js
-const { readDB, writeDB } = require('./dbService');
+const { readDB, writeDB, exclusive } = require('./dbService');
 const gameLogic = require('./gameLogic');
 const { pickQuestion, isQuestionPending, consumeQuestion } = require('./questionSelector');
 
-function getRandomQuestion(sessionId, playerId) {
+async function getRandomQuestion(sessionId, playerId) {
     try {
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) {
             return { code: 2003, data: null, msg: 'Session not found' };
@@ -32,7 +32,7 @@ function getRandomQuestion(sessionId, playerId) {
         if (!selected) {
             return { code: 2005, data: null, msg: 'No questions remain in this session' };
         }
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -49,7 +49,7 @@ function getRandomQuestion(sessionId, playerId) {
     }
 }
 
-function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
+async function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
     try {
         if (!questionId || !selectedOption) {
             return { code: 1001, data: null, msg: 'Missing required field: questionId or selectedOption' };
@@ -61,7 +61,7 @@ function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
             return { code: 2004, data: null, msg: 'Player not in a session' };
         }
 
-        const db = readDB();
+        const db = await readDB();
         const session = db.sessions[sessionId];
         if (!session) {
             return { code: 2004, data: null, msg: 'Session not found' };
@@ -87,7 +87,7 @@ function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
         const isCorrect = selectedOption === question.correctAnswer;
         const targetTile = gameLogic.calculateTargetTile(player.currentTile, isCorrect);
         consumeQuestion(session, questionId);
-        writeDB(db);
+        await writeDB(db);
 
         return {
             code: 0,
@@ -101,6 +101,6 @@ function validateAnswer({ sessionId, playerId, questionId, selectedOption }) {
 }
 
 module.exports = {
-    getRandomQuestion,
-    validateAnswer
+    getRandomQuestion: exclusive(getRandomQuestion),
+    validateAnswer: exclusive(validateAnswer)
 };

@@ -1,9 +1,12 @@
 // services/dbService.js
-const fs = require('fs');
+const fs = require('node:fs/promises');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
+const { MongoClient } = require('mongodb');
+const { createMongoStore } = require('./mongoStore');
 
 // db.json 的路径（项目根目录）
-const DB_PATH = path.join(__dirname, '../db.json');
+const DB_PATH = process.env.SNAKEBYTE_DB_FILE || path.join(__dirname, '../db.json');
 
 // 默认数据结构（第一次运行时自动创建）
 // services/dbService.js
@@ -69,21 +72,101 @@ const defaultDB = {
 
 // ---------- 核心读写 ----------
 
-// 读数据库（从 db.json 读取，如果文件不存在则初始化）
-function readDB() {
+let client;
+let mongoStore;
+let writeQueue = Promise.resolve();
+
+// Serialize read/modify/write operations in this process. MongoDB's revision
+// check also protects against overwrites if two deploys briefly overlap.
+function exclusive(operation) {
+  return (...args) => {
+    const current = writeQueue.then(() => operation(...args));
+    writeQueue = current.catch(() => {});
+    return current;
+  };
+}
+
+function validateSnapshot(data) {
+  const record = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (!record(data) || !record(data.sessions) || !Array.isArray(data.questions) ||
+      (data.presetsLibrary !== undefined && !record(data.presetsLibrary))) {
+    throw new Error('Expected a SnakeByte database with sessions, questions, and optional presetsLibrary');
+  }
+  return data;
+}
+
+async function readSnapshot(file) {
+  return validateSnapshot(JSON.parse(await fs.readFile(file, 'utf8')));
+}
+
+async function openMongoStore() {
+  const uri = process.env.MONGODB_URI?.trim();
+  if (!uri) return null;
+  let connection;
   try {
-    const data = fs.readFileSync(DB_PATH, 'utf-8');
-    return JSON.parse(data);
-  } catch (err) {
-    // 文件不存在或损坏 → 用默认数据初始化
-    writeDB(defaultDB);
-    return defaultDB;
+    connection = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 8000,
+      maxPoolSize: 10
+    });
+    await connection.connect();
+    const database = connection.db(process.env.MONGODB_DB?.trim() || 'snakebyte');
+    await database.command({ ping: 1 });
+    client = connection;
+    return createMongoStore(database.collection('app_state'));
+  } catch {
+    if (connection) await connection.close().catch(() => {});
+    throw new Error('MongoDB unavailable; check configuration and network access');
   }
 }
 
-// 写数据库（把数据存回 db.json）
-function writeDB(data) {
-  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+async function initializeDatabase() {
+  const store = await openMongoStore();
+  if (!store) return 'local JSON';
+  // Import real data before the first start. A later start never replaces it.
+  await store.seed(defaultDB);
+  mongoStore = store;
+  return 'MongoDB';
+}
+
+async function closeDatabase() {
+  mongoStore = undefined;
+  const connection = client;
+  client = undefined;
+  if (connection) await connection.close();
+}
+
+async function importSnapshot(file) {
+  const snapshot = await readSnapshot(file);
+  const store = await openMongoStore();
+  if (!store) throw new Error('Set MONGODB_URI to import data into MongoDB');
+  try {
+    return await store.seed(snapshot);
+  } finally {
+    await closeDatabase();
+  }
+}
+
+async function readDB() {
+  if (mongoStore) return mongoStore.read();
+  if (process.env.MONGODB_URI?.trim()) throw new Error('MongoDB is not initialized');
+  try {
+    return await readSnapshot(DB_PATH);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+    return structuredClone(defaultDB);
+  }
+}
+
+async function writeDB(data) {
+  if (mongoStore) return mongoStore.write(data);
+  if (process.env.MONGODB_URI?.trim()) throw new Error('MongoDB is not initialized');
+  const tempPath = `${DB_PATH}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tempPath, JSON.stringify(data, null, 2), { mode: 0o600 });
+    await fs.rename(tempPath, DB_PATH);
+  } finally {
+    await fs.rm(tempPath, { force: true });
+  }
 }
 
 // ---------- 工具函数 ----------
@@ -114,14 +197,14 @@ function generateRoomId(db) {
 }
 
 // 根据 sessionId 查找会话
-function findSession(sessionId) {
-  const db = readDB();
+async function findSession(sessionId) {
+  const db = await readDB();
   return db.sessions[sessionId] || null;
 }
 
 // 根据 sessionId 和 playerId 查找玩家
-function findPlayer(sessionId, playerId) {
-  const session = findSession(sessionId);
+async function findPlayer(sessionId, playerId) {
+  const session = await findSession(sessionId);
   if (!session) return null;
   return session.players.find(p => p.playerId === playerId) || null;
 }
@@ -130,6 +213,10 @@ function findPlayer(sessionId, playerId) {
 module.exports = {
   readDB,
   writeDB,
+  exclusive,
+  initializeDatabase,
+  closeDatabase,
+  importSnapshot,
   generateId,
   findSession,
   findPlayer,
